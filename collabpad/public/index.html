@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CollabPad</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Reset & Tokens ─────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink:       #1a1a18;
+      --ink-soft:  #5a5a52;
+      --ink-ghost: #a8a89e;
+      --paper:     #f5f2eb;
+      --paper-mid: #ece8df;
+      --paper-dark:#ddd8cc;
+      --amber:     #c8860a;
+      --amber-pale:#fdf3dc;
+      --green:     #2d7a4f;
+      --red:       #b03535;
+      --shadow:    0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.06);
+
+      --font-serif: 'Lora', Georgia, serif;
+      --font-mono:  'DM Mono', 'Menlo', monospace;
+
+      --editor-max: 740px;
+      --bar-h: 52px;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-serif);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Views ──────────────────────────────────────────── */
+    .view { display: none; min-height: 100vh; }
+    .view.active { display: flex; }
+
+    /* ── Home / Landing ─────────────────────────────────── */
+    #home {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1.5rem;
+      gap: 0;
+    }
+
+    .home-mark {
+      display: flex;
+      align-items: center;
+      gap: .55rem;
+      margin-bottom: 2.5rem;
+    }
+    .home-mark svg { width: 36px; height: 36px; }
+    .home-mark span {
+      font-size: 1.55rem;
+      font-weight: 500;
+      letter-spacing: -.02em;
+      color: var(--ink);
+    }
+
+    .home-headline {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 400;
+      line-height: 1.18;
+      text-align: center;
+      max-width: 560px;
+      margin-bottom: .85rem;
+    }
+    .home-headline em {
+      font-style: italic;
+      color: var(--amber);
+    }
+
+    .home-sub {
+      font-family: var(--font-mono);
+      font-size: .8rem;
+      font-weight: 300;
+      color: var(--ink-soft);
+      text-align: center;
+      margin-bottom: 3rem;
+      letter-spacing: .01em;
+    }
+
+    .home-card {
+      background: #fff;
+      border: 1px solid var(--paper-dark);
+      border-radius: 12px;
+      padding: 2rem 2.4rem;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: var(--shadow);
+    }
+
+    .home-card label {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: .72rem;
+      font-weight: 400;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--ink-ghost);
+      margin-bottom: .45rem;
+    }
+
+    .home-card input {
+      width: 100%;
+      padding: .65rem .85rem;
+      border: 1.5px solid var(--paper-dark);
+      border-radius: 7px;
+      font-family: var(--font-mono);
+      font-size: .88rem;
+      color: var(--ink);
+      background: var(--paper);
+      outline: none;
+      transition: border-color .15s;
+      margin-bottom: 1rem;
+    }
+    .home-card input:focus { border-color: var(--amber); }
+    .home-card input::placeholder { color: var(--ink-ghost); }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      margin: 1.25rem 0;
+      color: var(--ink-ghost);
+      font-family: var(--font-mono);
+      font-size: .72rem;
+      letter-spacing: .06em;
+    }
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--paper-dark);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .4rem;
+      width: 100%;
+      padding: .72rem 1.2rem;
+      border: none;
+      border-radius: 7px;
+      font-family: var(--font-mono);
+      font-size: .83rem;
+      font-weight: 400;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s, background .15s;
+      letter-spacing: .01em;
+    }
+    .btn:active { transform: scale(.98); }
+
+    .btn-primary {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .btn-primary:hover { opacity: .85; }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--ink);
+      border: 1.5px solid var(--paper-dark);
+    }
+    .btn-outline:hover { background: var(--paper-mid); }
+
+    .btn-amber {
+      background: var(--amber);
+      color: #fff;
+    }
+    .btn-amber:hover { opacity: .88; }
+
+    .btn-sm {
+      width: auto;
+      padding: .38rem .75rem;
+      font-size: .75rem;
+    }
+
+    /* ── Editor View ─────────────────────────────────────── */
+    #editor-view {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      height: var(--bar-h);
+      background: rgba(245, 242, 235, .92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--paper-dark);
+      display: flex;
+      align-items: center;
+      padding: 0 1.5rem;
+      gap: 1rem;
+    }
+
+    .topbar-mark {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      text-decoration: none;
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+    .topbar-mark svg { width: 22px; height: 22px; }
+    .topbar-mark span {
+      font-size: .95rem;
+      font-weight: 500;
+      letter-spacing: -.01em;
+    }
+
+    .topbar-sep {
+      width: 1px;
+      height: 22px;
+      background: var(--paper-dark);
+      flex-shrink: 0;
+    }
+
+    .doc-id-chip {
+      font-family: var(--font-mono);
+      font-size: .72rem;
+      color: var(--ink-ghost);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      flex-shrink: 0;
+    }
+
+    /* Status pill */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: .35rem;
+      font-family: var(--font-mono);
+      font-size: .68rem;
+      letter-spacing: .04em;
+      padding: .28rem .65rem;
+      border-radius: 99px;
+      border: 1px solid transparent;
+      transition: all .3s;
+      white-space: nowrap;
+    }
+    .status-pill .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    .status-pill.idle    { color: var(--ink-ghost); border-color: var(--paper-dark); }
+    .status-pill.saving  { color: var(--amber);     border-color: #f0d080; background: var(--amber-pale); }
+    .status-pill.saved   { color: var(--green);     border-color: #b3dfc4; background: #edf8f2; }
+    .status-pill.error   { color: var(--red);       border-color: #f0b0b0; background: #fdf0f0; }
+
+    /* Share popover */
+    .share-wrap { position: relative; }
+
+    .share-popover {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 320px;
+      background: #fff;
+      border: 1px solid var(--paper-dark);
+      border-radius: 10px;
+      padding: 1.1rem;
+      box-shadow: var(--shadow);
+      z-index: 50;
+    }
+    .share-popover.open { display: block; }
+
+    .share-popover p {
+      font-family: var(--font-mono);
+      font-size: .7rem;
+      color: var(--ink-soft);
+      margin-bottom: .65rem;
+      letter-spacing: .02em;
+    }
+
+    .share-url-row {
+      display: flex;
+      gap: .4rem;
+      align-items: stretch;
+    }
+    .share-url-input {
+      flex: 1;
+      padding: .45rem .6rem;
+      font-family: var(--font-mono);
+      font-size: .72rem;
+      border: 1.5px solid var(--paper-dark);
+      border-radius: 6px;
+      background: var(--paper);
+      color: var(--ink-soft);
+      outline: none;
+      min-width: 0;
+    }
+
+    /* Editor area */
+    .editor-wrap {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      padding: 3rem 1.5rem 6rem;
+    }
+
+    #text-area {
+      width: 100%;
+      max-width: var(--editor-max);
+      min-height: calc(100vh - var(--bar-h) - 9rem);
+      font-family: var(--font-serif);
+      font-size: clamp(1rem, 2.2vw, 1.1rem);
+      line-height: 1.85;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: none;
+      caret-color: var(--amber);
+      word-break: break-word;
+    }
+    #text-area::placeholder {
+      color: var(--ink-ghost);
+      font-style: italic;
+    }
+    #text-area::selection { background: #f0d080; }
+
+    /* Bottom meta bar */
+    .meta-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 36px;
+      background: rgba(236, 232, 223, .85);
+      backdrop-filter: blur(6px);
+      border-top: 1px solid var(--paper-dark);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 1.5rem;
+      z-index: 15;
+    }
+    .meta-bar span {
+      font-family: var(--font-mono);
+      font-size: .68rem;
+      color: var(--ink-ghost);
+      letter-spacing: .02em;
+    }
+
+    /* ── Error/Loading overlay ───────────────────────────── */
+    #loading-overlay, #error-overlay {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: var(--paper);
+      gap: 1rem;
+    }
+    #error-overlay { display: none; }
+    #error-overlay p {
+      color: var(--red);
+      font-family: var(--font-mono);
+      font-size: .85rem;
+    }
+
+    .spinner {
+      width: 28px; height: 28px;
+      border: 2.5px solid var(--paper-dark);
+      border-top-color: var(--amber);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Animations ─────────────────────────────────────── */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    #home { animation: fadeIn .4s ease both; }
+
+    /* ── Responsive ─────────────────────────────────────── */
+    @media (max-width: 480px) {
+      .home-card { padding: 1.5rem 1.25rem; }
+      .doc-id-chip { display: none; }
+      .share-popover { width: calc(100vw - 2rem); right: -1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Loading overlay ──────────────────────────────────── -->
+<div id="loading-overlay">
+  <div class="spinner"></div>
+</div>
+
+<!-- ── Error overlay ─────────────────────────────────────── -->
+<div id="error-overlay">
+  <p id="error-msg">Document not found.</p>
+  <button class="btn btn-primary btn-sm" onclick="goHome()">← Back to home</button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     HOME VIEW
+═══════════════════════════════════════════════════════════ -->
+<div id="home" class="view">
+  <div class="home-mark">
+    <!-- Feather icon: edit-3 -->
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+         stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 20h9"/>
+      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
+    </svg>
+    <span>CollabPad</span>
+  </div>
+
+  <h1 class="home-headline">
+    Write together,<br/><em>simply</em>.
+  </h1>
+  <p class="home-sub">Plain text. Shared link. No login. No fuss.</p>
+
+  <div class="home-card">
+    <button class="btn btn-primary" onclick="createDoc()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      New document
+    </button>
+
+    <div class="divider">or open existing</div>
+
+    <label for="open-id">Document ID</label>
+    <input id="open-id" type="text" placeholder="paste-document-id-here"
+           spellcheck="false" autocomplete="off"
+           onkeydown="if(event.key==='Enter') openDoc()" />
+    <button class="btn btn-outline" onclick="openDoc()">Open →</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════
+     EDITOR VIEW
+═══════════════════════════════════════════════════════════ -->
+<div id="editor-view" class="view">
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <a class="topbar-mark" href="/" onclick="goHome(); return false;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 20h9"/>
+        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>
+      </svg>
+      <span>CollabPad</span>
+    </a>
+    <div class="topbar-sep"></div>
+    <span class="doc-id-chip" id="topbar-id"></span>
+
+    <div class="topbar-actions">
+      <!-- Status indicator -->
+      <div class="status-pill idle" id="status">
+        <span class="dot"></span>
+        <span class="status-label">Ready</span>
+      </div>
+
+      <!-- Refresh -->
+      <button class="btn btn-outline btn-sm" onclick="refreshDoc()" title="Refresh content">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"/>
+          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+        </svg>
+        Refresh
+      </button>
+
+      <!-- Share -->
+      <div class="share-wrap">
+        <button class="btn btn-amber btn-sm" onclick="toggleShare()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/>
+            <circle cx="18" cy="19" r="3"/>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+          </svg>
+          Share
+        </button>
+        <div class="share-popover" id="share-popover">
+          <p>Share this link — anyone with it can read and edit.</p>
+          <div class="share-url-row">
+            <input class="share-url-input" id="share-url-input" readonly />
+            <button class="btn btn-primary btn-sm" onclick="copyLink()" id="copy-btn">Copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Editor -->
+  <div class="editor-wrap">
+    <textarea id="text-area"
+      placeholder="Start writing… your changes save automatically."
+      spellcheck="true"
+    ></textarea>
+  </div>
+
+  <!-- Bottom meta bar -->
+  <div class="meta-bar">
+    <span id="word-count">0 words</span>
+    <span id="last-saved-label"></span>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+//  State
+// ═══════════════════════════════════════════════════
+let currentDocId   = null;
+let saveTimer      = null;
+let isSaving       = false;
+const AUTOSAVE_MS  = 1500;    // debounce window
+
+// ═══════════════════════════════════════════════════
+//  Router  (hash-based: /#/pad/DOCID)
+// ═══════════════════════════════════════════════════
+function parseRoute() {
+  const hash = location.hash.replace(/^#\/?/, "");
+  const match = hash.match(/^pad\/([A-Za-z0-9_-]{6,20})$/);
+  return match ? match[1] : null;
+}
+
+function navigateTo(docId) {
+  location.hash = `#/pad/${docId}`;
+}
+
+function goHome() {
+  currentDocId = null;
+  location.hash = "";
+}
+
+window.addEventListener("hashchange", route);
+
+async function route() {
+  const docId = parseRoute();
+  if (!docId) {
+    showHome();
+  } else {
+    await loadEditor(docId);
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  Home actions
+// ═══════════════════════════════════════════════════
+async function createDoc() {
+  try {
+    const res  = await fetch("/api/documents", { method: "POST" });
+    const data = await res.json();
+    navigateTo(data.id);
+  } catch (e) {
+    alert("Could not create document. Is the server running?");
+  }
+}
+
+function openDoc() {
+  const id = document.getElementById("open-id").value.trim();
+  if (!id) return;
+  navigateTo(id);
+}
+
+// ═══════════════════════════════════════════════════
+//  Editor
+// ═══════════════════════════════════════════════════
+async function loadEditor(docId) {
+  showOverlay("loading");
+
+  try {
+    const res = await fetch(`/api/documents/${docId}`);
+    if (!res.ok) throw new Error("not found");
+    const data = await res.json();
+
+    currentDocId = docId;
+
+    document.getElementById("text-area").value     = data.content;
+    document.getElementById("topbar-id").textContent = `ID: ${docId}`;
+    document.getElementById("share-url-input").value = buildShareUrl(docId);
+    updateWordCount();
+    setLastSaved(data.updated_at);
+    setStatus("idle");
+
+    showView("editor-view");
+  } catch (e) {
+    showOverlay("error", "Document not found or server unreachable.");
+  }
+}
+
+async function refreshDoc() {
+  if (!currentDocId) return;
+  setStatus("saving"); // reuse saving style as "loading" signal
+  try {
+    const res  = await fetch(`/api/documents/${currentDocId}`);
+    const data = await res.json();
+    document.getElementById("text-area").value = data.content;
+    updateWordCount();
+    setLastSaved(data.updated_at);
+    setStatus("saved", "Refreshed");
+    setTimeout(() => setStatus("idle"), 2000);
+  } catch {
+    setStatus("error", "Refresh failed");
+    setTimeout(() => setStatus("idle"), 2500);
+  }
+}
+
+// ── Auto-save (debounced) ───────────────────────────
+document.getElementById("text-area").addEventListener("input", () => {
+  updateWordCount();
+  scheduleAutoSave();
+});
+
+function scheduleAutoSave() {
+  clearTimeout(saveTimer);
+  setStatus("saving");
+  saveTimer = setTimeout(saveDoc, AUTOSAVE_MS);
+}
+
+async function saveDoc() {
+  if (!currentDocId || isSaving) return;
+  isSaving = true;
+  const content = document.getElementById("text-area").value;
+  try {
+    const res = await fetch(`/api/documents/${currentDocId}`, {
+      method:  "PUT",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify({ content }),
+    });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    setLastSaved(data.updated_at);
+    setStatus("saved");
+    setTimeout(() => setStatus("idle"), 2000);
+  } catch {
+    setStatus("error", "Save failed");
+    setTimeout(() => setStatus("idle"), 3000);
+  } finally {
+    isSaving = false;
+  }
+}
+
+// Save before navigating away (best-effort)
+window.addEventListener("beforeunload", () => {
+  if (currentDocId) {
+    const content = document.getElementById("text-area").value;
+    navigator.sendBeacon(`/api/documents/${currentDocId}`,
+      new Blob([JSON.stringify({ content })], { type: "application/json" })
+    );
+  }
+});
+
+// ═══════════════════════════════════════════════════
+//  Share popover
+// ═══════════════════════════════════════════════════
+function toggleShare() {
+  document.getElementById("share-popover").classList.toggle("open");
+}
+document.addEventListener("click", e => {
+  const wrap = document.querySelector(".share-wrap");
+  if (!wrap.contains(e.target)) {
+    document.getElementById("share-popover").classList.remove("open");
+  }
+});
+
+async function copyLink() {
+  const url = document.getElementById("share-url-input").value;
+  try {
+    await navigator.clipboard.writeText(url);
+    const btn = document.getElementById("copy-btn");
+    btn.textContent = "Copied!";
+    setTimeout(() => (btn.textContent = "Copy"), 2000);
+  } catch {
+    document.getElementById("share-url-input").select();
+    document.execCommand("copy");
+  }
+}
+
+function buildShareUrl(docId) {
+  return `${location.origin}/#/pad/${docId}`;
+}
+
+// ═══════════════════════════════════════════════════
+//  UI helpers
+// ═══════════════════════════════════════════════════
+function showHome() {
+  hideOverlays();
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.getElementById("home").classList.add("active");
+  document.title = "CollabPad";
+}
+
+function showView(id) {
+  hideOverlays();
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  document.title = `CollabPad · ${currentDocId}`;
+}
+
+function hideOverlays() {
+  document.getElementById("loading-overlay").style.display = "none";
+  document.getElementById("error-overlay").style.display   = "none";
+}
+
+function showOverlay(type, msg = "") {
+  document.getElementById("loading-overlay").style.display =
+    type === "loading" ? "" : "none";
+  document.getElementById("error-overlay").style.display =
+    type === "error" ? "" : "none";
+  if (msg) document.getElementById("error-msg").textContent = msg;
+  // hide all views when overlay is active
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+}
+
+function setStatus(state, label) {
+  const pill   = document.getElementById("status");
+  const lbl    = pill.querySelector(".status-label");
+  const labels = { idle: "Ready", saving: "Saving…", saved: "Saved", error: "Error" };
+  pill.className = `status-pill ${state}`;
+  lbl.textContent = label || labels[state];
+}
+
+function setLastSaved(unixTs) {
+  if (!unixTs) return;
+  const d   = new Date(unixTs * 1000);
+  const fmt = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  document.getElementById("last-saved-label").textContent = `Last saved ${fmt}`;
+}
+
+function updateWordCount() {
+  const text = document.getElementById("text-area").value.trim();
+  const words = text ? text.split(/\s+/).length : 0;
+  const chars = text.length;
+  document.getElementById("word-count").textContent = `${words} word${words !== 1 ? "s" : ""} · ${chars} chars`;
+}
+
+// ═══════════════════════════════════════════════════
+//  Boot
+// ═══════════════════════════════════════════════════
+route();
+</script>
+</body>
+</html>
