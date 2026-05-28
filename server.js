@@ -78,7 +78,8 @@ app.put("/api/documents/:id", async (req, res) => {
     const doc = await Doc.findByIdAndUpdate(
       req.params.id,
       { content, updated_at: now },
-      { new: true }
+      // { new: true }
+      { returnDocument: "after" }
     ).lean();
     if (!doc) return res.status(404).json({ error: "Document not found" });
     res.json({ ok: true, updated_at: doc.updated_at });
