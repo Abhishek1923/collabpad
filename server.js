@@ -1,80 +1,97 @@
-const express  = require("express");
-const fs       = require("fs");
-const path     = require("path");
+if (process.env.NODE_ENV !== "production") {
+  require("dotenv").config();
+}
+
+const express    = require("express");
+const mongoose   = require("mongoose");
+const path       = require("path");
 const { nanoid } = require("nanoid");
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
-const DB_DIR = process.env.DB_DIR || path.join(__dirname, "db");
 
-// ─── Ensure db directory exists ──────────────────────────────────────────────
-fs.mkdirSync(DB_DIR, { recursive: true });
-
-// ─── Tiny file-based document store ─────────────────────────────────────────
-//  Each document is a single JSON file:  db/<id>.json
-//  Schema: { id, content, created_at, updated_at }  (unix seconds)
-
-function docPath(id) {
-  // Sanitise: only allow nanoid-safe characters so no path traversal is possible
-  if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return null;
-  return path.join(DB_DIR, `${id}.json`);
+if (!process.env.MONGO_URI) {
+  console.error("FATAL: MONGO_URI environment variable is not set.");
+  process.exit(1);
 }
 
-function readDoc(id) {
-  const p = docPath(id);
-  if (!p || !fs.existsSync(p)) return null;
-  try { return JSON.parse(fs.readFileSync(p, "utf8")); }
-  catch { return null; }
-}
+mongoose
+  .connect(process.env.MONGO_URI)
+  .then(() => console.log("✅ MongoDB connected"))
+  .catch(err => {
+    console.error("❌ MongoDB connection failed:", err.message);
+    process.exit(1);
+  });
 
-function writeDoc(id, content) {
-  const p = docPath(id);
-  if (!p) return false;
-  const now = Math.floor(Date.now() / 1000);
-  const existing = readDoc(id) || { id, created_at: now };
-  const doc = { ...existing, content, updated_at: now };
-  fs.writeFileSync(p, JSON.stringify(doc), "utf8");
-  return doc;
-}
+const docSchema = new mongoose.Schema(
+  {
+    _id:        { type: String },
+    content:    { type: String, default: "" },
+    created_at: { type: Number, default: () => Math.floor(Date.now() / 1000) },
+    updated_at: { type: Number, default: () => Math.floor(Date.now() / 1000) },
+  },
+  { _id: false }
+);
 
-// ─── Middleware ───────────────────────────────────────────────────────────────
+const Doc = mongoose.model("Document", docSchema);
+
 app.use(express.json({ limit: "2mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
-// ─── API routes ───────────────────────────────────────────────────────────────
+function validId(id) {
+  return /^[A-Za-z0-9_-]{6,20}$/.test(id);
+}
 
-// POST /api/documents  →  create a new empty document
-app.post("/api/documents", (req, res) => {
-  const id  = nanoid(10);
-  const now = Math.floor(Date.now() / 1000);
-  const doc = { id, content: "", created_at: now, updated_at: now };
-  fs.writeFileSync(docPath(id), JSON.stringify(doc), "utf8");
-  res.status(201).json({ id });
+app.post("/api/documents", async (req, res) => {
+  try {
+    const id  = nanoid(10);
+    const now = Math.floor(Date.now() / 1000);
+    await Doc.create({ _id: id, content: "", created_at: now, updated_at: now });
+    res.status(201).json({ id });
+  } catch (err) {
+    console.error("POST /api/documents error:", err.message);
+    res.status(500).json({ error: "Could not create document" });
+  }
 });
 
-// GET /api/documents/:id  →  fetch document
-app.get("/api/documents/:id", (req, res) => {
-  const doc = readDoc(req.params.id);
-  if (!doc) return res.status(404).json({ error: "Document not found" });
-  res.json(doc);
+app.get("/api/documents/:id", async (req, res) => {
+  if (!validId(req.params.id))
+    return res.status(400).json({ error: "Invalid document ID" });
+  try {
+    const doc = await Doc.findById(req.params.id).lean();
+    if (!doc) return res.status(404).json({ error: "Document not found" });
+    res.json({ id: doc._id, content: doc.content, updated_at: doc.updated_at });
+  } catch (err) {
+    console.error("GET /api/documents/:id error:", err.message);
+    res.status(500).json({ error: "Database error" });
+  }
 });
 
-// PUT /api/documents/:id  →  overwrite content (last-write-wins)
-app.put("/api/documents/:id", (req, res) => {
-  if (!docPath(req.params.id)) return res.status(400).json({ error: "Invalid ID" });
-  if (!readDoc(req.params.id)) return res.status(404).json({ error: "Document not found" });
+app.put("/api/documents/:id", async (req, res) => {
+  if (!validId(req.params.id))
+    return res.status(400).json({ error: "Invalid document ID" });
   const { content } = req.body;
-  if (content === undefined) return res.status(400).json({ error: "content required" });
-  const doc = writeDoc(req.params.id, content);
-  res.json({ ok: true, updated_at: doc.updated_at });
+  if (content === undefined)
+    return res.status(400).json({ error: "content field is required" });
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const doc = await Doc.findByIdAndUpdate(
+      req.params.id,
+      { content, updated_at: now },
+      { new: true }
+    ).lean();
+    if (!doc) return res.status(404).json({ error: "Document not found" });
+    res.json({ ok: true, updated_at: doc.updated_at });
+  } catch (err) {
+    console.error("PUT /api/documents/:id error:", err.message);
+    res.status(500).json({ error: "Database error" });
+  }
 });
 
-// ─── SPA catch-all ───────────────────────────────────────────────────────────
 app.get("*", (_req, res) =>
   res.sendFile(path.join(__dirname, "public", "index.html"))
 );
 
-// ─── Start ────────────────────────────────────────────────────────────────────
 app.listen(PORT, () =>
   console.log(`CollabPad  →  http://localhost:${PORT}`)
 );
